@@ -1,6 +1,12 @@
 import http from "node:http";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
+import { Agent, setGlobalDispatcher } from "undici";
+
+// XHTTP streams stay open with long idle gaps; undici's default body
+// timeout would kill them (and crash the process via an unhandled
+// stream error). Disable body/headers timeouts for the relay.
+setGlobalDispatcher(new Agent({ bodyTimeout: 0, headersTimeout: 0 }));
 
 const TARGET_BASE        = (process.env.TARGET_DOMAIN      || "").replace(/\/$/, "");
 const PUBLIC_RELAY_PATH  = normalizeRelayPath(process.env.PUBLIC_RELAY_PATH || "/api");
@@ -27,6 +33,10 @@ const STRIP_HEADERS = new Set([
 ]);
 
 let inFlight = 0;
+
+process.on("unhandledRejection", (err) => {
+  console.error("unhandledRejection (ignored):", err?.message || err);
+});
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
@@ -123,7 +133,9 @@ const server = http.createServer(async (req, res) => {
       if (!upstream.body) {
         res.end();
       } else {
-        await pipeline(Readable.fromWeb(upstream.body), res);
+        const upstreamStream = Readable.fromWeb(upstream.body);
+        upstreamStream.on("error", () => { try { res.destroy(); } catch {} });
+        await pipeline(upstreamStream, res);
       }
     } finally {
       if (timeoutRef) clearTimeout(timeoutRef);

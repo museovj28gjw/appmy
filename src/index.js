@@ -7,7 +7,7 @@ import { Agent, setGlobalDispatcher } from "undici";
 // timeout would kill them (and crash the process via an unhandled
 // stream error). Body timeout is 90s: above XHTTP's max 80s idle gap, so healthy
 // streams survive, but dead connections are cleaned up quickly.
-setGlobalDispatcher(new Agent({ bodyTimeout: 90000, headersTimeout: 30000, connections: 128, pipelining: 1 }));
+setGlobalDispatcher(new Agent({ bodyTimeout: 180000, headersTimeout: 30000, connections: 128, pipelining: 1 }));
 
 const TARGET_BASE        = (process.env.TARGET_DOMAIN      || "").replace(/\/$/, "");
 const PUBLIC_RELAY_PATH  = normalizeRelayPath(process.env.PUBLIC_RELAY_PATH || "/api");

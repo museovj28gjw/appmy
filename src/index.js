@@ -39,7 +39,16 @@ process.on("unhandledRejection", (err) => {
   console.error("unhandledRejection (ignored):", err?.message || err);
 });
 
+// A single dead connection must never kill the relay: undici can emit an
+// unhandled 'error' event on its internal Readable (e.g. BodyTimeoutError
+// surfacing as TypeError: terminated), which Node otherwise treats as fatal.
+process.on("uncaughtException", (err) => {
+  console.error("uncaughtException (ignored):", err?.message || err);
+});
+
 const server = http.createServer(async (req, res) => {
+  req.on("error", () => { try { res.destroy(); } catch {} });
+  res.on("error", () => {});
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
 
   // ── Debug endpoint ──────────────────────────────────────────────────────────
